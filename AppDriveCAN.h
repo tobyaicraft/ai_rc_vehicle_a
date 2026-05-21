@@ -1,9 +1,10 @@
 /**********************************************************************************************************************
  * \file AppDriveCAN.h
- * \brief Drive ECU CAN 인터페이스
+ * \brief Main ECU CAN interface -- RX commands + TX telemetry
  *
- * 수신: DRIVE_CMD (0x100), MODE_CMD (0x300), EMERGENCY (0x400)
- * 송신: DRIVE_STATUS (0x101)
+ * RX: DRIVE_CMD (0x100), MODE_CMD (0x300), EMERGENCY (0x400), CMD_FWD (0x500)
+ * TX: DRIVE_STATUS (0x101), SENSOR_DATA (0x200), IMU_DATA (0x201),
+ *     RESP_ACK (0x501), RESP_NACK (0x502), CAL_DATA (0x503)
  *********************************************************************************************************************/
 #ifndef APPDRIVERCAN_H
 #define APPDRIVERCAN_H
@@ -11,7 +12,8 @@
 #include "Ifx_Types.h"
 
 void AppDriveCAN_Init(void);
-void AppDriveCAN_Update(void);      /* AppTask_10ms() 에서 호출 */
-void AppDriveCAN_Send50ms(void);    /* AppTask_50ms() 에서 호출 (상태 송신) */
+void AppDriveCAN_Update(void);          /* 10ms: CAN RX + watchdog */
+void AppDriveCAN_SendStatus(void);      /* 50ms: DRIVE_STATUS */
+void AppDriveCAN_SendSensor(void);      /* 100ms: SENSOR_DATA + IMU_DATA */
 
 #endif /* APPDRIVERCAN_H */

@@ -1,11 +1,12 @@
 /**********************************************************************************************************************
  * \file Cpu0_Main.c
- * \brief Drive ECU (TC237_A) — 모터 제어 + CAN 수신
+ * \brief Main ECU (TC237_A) -- motors + sensors + CAN + autonomous driving
  *
- * 초기화 순서:
- *   DrvIntc → DrvDio → DrvGtmTimer → DrvBuzzer → DrvPwm → DrvUart → DrvAdc
- *   → DrvMotor → AppVehicle → DrvFlash → DrvCan → AppDriveCAN
- *   → 인터럽트 Enable → Scheduler loop
+ * Init order:
+ *   DrvIntc -> DrvDio -> DrvGtmTimer -> DrvBuzzer -> DrvPwm -> DrvUart -> DrvAdc
+ *   -> DrvUltrasonic -> DrvSpi -> DrvMotor -> AppVehicle -> DrvFlash_LoadCalibration
+ *   -> DrvCan -> IfxCpu_enableInterrupts -> DrvMpu9250_Init -> AppDriveCAN_Init
+ *   -> Scheduler loop
  *********************************************************************************************************************/
 #include "Ifx_Types.h"
 #include "IfxCpu.h"
@@ -15,6 +16,10 @@
 #include "DrvPwm.h"
 #include "DrvUart.h"
 #include "DrvAdc.h"
+#include "DrvSpi.h"
+#include "DrvMpu9250.h"
+#include "DrvUltrasonic.h"
+#include "DrvSensorFusion.h"
 #include "DrvMotor.h"
 #include "DrvBuzzer.h"
 #include "DrvFlash.h"
@@ -30,18 +35,21 @@ void core0_main(void)
     DrvGtmTimer_Init();
     DrvBuzzer_Init();
     DrvPwm_Init();
-    DrvUart_Init();              /* ASCLIN0 38400 — HC-12 (디버그 출력용) */
-    DrvAdc_Init();               /* VADC — 배터리 AN0 */
+    DrvUart_Init();              /* ASCLIN0 38400 -- HC-12 (debug output) */
+    DrvAdc_Init();               /* VADC -- battery AN0 */
+    DrvUltrasonic_Init();        /* HC-SR04: TRIG P02.6, ECHO P02.7 */
+    DrvSpi_Init();               /* QSPI3 for MPU-9250 */
     DrvMotor_Init();
     AppVehicle_Init();
-    DrvFlash_LoadCalibration();  /* 캘리브레이션 복원 */
+    DrvFlash_LoadCalibration();  /* restore calibration from DFLASH */
     DrvCan_Init();               /* MultiCAN Node0 500kbps, P20.7/P20.8 */
 
     IfxCpu_enableInterrupts();
 
+    DrvMpu9250_Init();           /* requires interrupts enabled (SPI ISR) */
     AppDriveCAN_Init();
 
-    DrvUart_SendString("=== Drive ECU Ready (TC237_A) ===\r\n");
+    DrvUart_SendString("=== Main ECU Ready (TC237_A) ===\r\n");
 
     while (1)
     {
